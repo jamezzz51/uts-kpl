@@ -12,7 +12,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
@@ -145,6 +147,16 @@ class AuthController extends Controller
             'description' => 'Pengguna berhasil login dengan verifikasi 2FA Email OTP.',
         ]);
 
+        // Bab 2.D: Audit Trail Logging ke file terstruktur/terenkripsi
+        Log::channel('security')->info(json_encode([
+            'timestamp'  => now()->toIso8601String(),
+            'event'      => 'LOGIN_SUCCESS',
+            'user_id'    => $user->id,
+            'email'      => Crypt::encryptString($user->email),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+        ], JSON_UNESCAPED_SLASHES));
+
         return redirect()->intended(route('dashboard'));
     }
 
@@ -205,6 +217,16 @@ class AuthController extends Controller
                 'user_agent' => $request->userAgent(),
                 'description' => 'Pengguna melakukan logout.',
             ]);
+
+            // Bab 2.D: Audit Trail Logging untuk event Logout
+            Log::channel('security')->info(json_encode([
+                'timestamp'  => now()->toIso8601String(),
+                'event'      => 'LOGOUT',
+                'user_id'    => $user->id,
+                'email'      => Crypt::encryptString($user->email),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ], JSON_UNESCAPED_SLASHES));
         }
 
         Auth::guard('web')->logout();
