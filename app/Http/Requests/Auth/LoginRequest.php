@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -47,6 +49,16 @@ class LoginRequest extends FormRequest
                 'user_agent' => $this->userAgent(),
                 'description' => 'Percobaan login gagal.',
             ]);
+
+            // Bab 2.D: Audit Trail Logging untuk event Login Gagal
+            Log::channel('security')->info(json_encode([
+                'timestamp'  => now()->toIso8601String(),
+                'event'      => 'LOGIN_FAILED',
+                'user_id'    => null,
+                'email'      => Crypt::encryptString((string) $this->input('email')),
+                'ip_address' => $this->ip(),
+                'user_agent' => $this->userAgent(),
+            ], JSON_UNESCAPED_SLASHES));
 
             throw ValidationException::withMessages([
                 'email' => 'Kredensial yang Anda masukkan salah.',
