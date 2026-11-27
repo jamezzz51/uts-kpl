@@ -15,10 +15,20 @@ class AppServiceProvider extends ServiceProvider
     }
 
     public function boot(): void
-    {
-        RateLimiter::for('login', function (Request $request) {
-            $email = (string) $request->input('email');
-            return Limit::perMinute(5)->by(strtolower($email).'|'.$request->ip());
+{
+    RateLimiter::for('login', function (Request $request) {
+        $email = (string) $request->input('email');
+        $key = strtolower($email) . '|' . $request->ip();
+
+        return Limit::perMinute(5)->by($key)->response(function (Request $request, array $headers) {
+            $seconds = $headers['Retry-After'] ?? 60;
+
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors([
+                    'email' => "Terlalu banyak percobaan. Silakan coba lagi dalam {$seconds} detik.",
+                ]);
         });
-    }
+    });
+}
 }
